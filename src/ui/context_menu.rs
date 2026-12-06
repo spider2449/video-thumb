@@ -214,7 +214,8 @@ impl ContextMenu {
         let remove = egui::RichText::new(crate::lang::t(lang, "remove_record"))
             .color(ui.visuals().error_fg_color);
         if Self::action(ui, Icon::Trash, remove).clicked() {
-            self.remove_file_internal(file.clone(), app);
+            app.remove_file_confirm = Some((file.clone(), false));
+            self.file = None;
         }
     }
 
@@ -303,7 +304,23 @@ impl ContextMenu {
         }
     }
 
-    fn remove_file_internal(&mut self, file: FileEntry, app: &mut App) {
+    pub fn remove_file_internal(file: FileEntry, delete_physical: bool, app: &mut App) {
+        if delete_physical {
+            match std::fs::remove_file(&file.file_path) {
+                Ok(_) => {}
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => {
+                    log::error!("Failed to delete file {}: {}", file.file_path, e);
+                    app.scan_status = format!(
+                        "{}{}",
+                        crate::lang::t(app.lang, "delete_file_failed_prefix"),
+                        e
+                    );
+                    return;
+                }
+            }
+        }
+
         app.db.safe_lock().delete_file(file.id).ok();
 
         app.files.values_mut()
@@ -323,7 +340,6 @@ impl ContextMenu {
         }
 
         app.filter_cache = None;
-        self.file = None;
     }
 
     fn move_file_to_tab_internal(&mut self, file: &FileEntry, new_path_id: i64, new_file_path: &str, app: &mut App) {

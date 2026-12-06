@@ -100,6 +100,11 @@ static TRANSLATIONS: Lazy<HashMap<&'static str, HashMap<Lang, &'static str>>> = 
     m.insert("copy_path", [(Lang::ZhTw, "複製路徑"), (Lang::En, "Copy Path")].into_iter().collect());
     m.insert("reset_thumb", [(Lang::ZhTw, "恢復預設縮圖"), (Lang::En, "Reset Thumbnail")].into_iter().collect());
     m.insert("remove_record", [(Lang::ZhTw, "移除記錄"), (Lang::En, "Remove Record")].into_iter().collect());
+    m.insert("remove_file_title", [(Lang::ZhTw, "確認移除影片"), (Lang::En, "Confirm Remove Video")].into_iter().collect());
+    m.insert("remove_file_prefix", [(Lang::ZhTw, "確定要移除「"), (Lang::En, "Are you sure you want to remove \"")].into_iter().collect());
+    m.insert("remove_file_suffix", [(Lang::ZhTw, "」嗎？"), (Lang::En, "\"?")].into_iter().collect());
+    m.insert("delete_physical_file", [(Lang::ZhTw, "同時刪除實體檔案"), (Lang::En, "Also delete the actual file")].into_iter().collect());
+    m.insert("delete_file_failed_prefix", [(Lang::ZhTw, "刪除檔案失敗: "), (Lang::En, "Failed to delete file: ")].into_iter().collect());
     m.insert("settings_title", [(Lang::ZhTw, "設定"), (Lang::En, "Settings")].into_iter().collect());
     m.insert("player_path", [(Lang::ZhTw, "播放器路徑:"), (Lang::En, "Player Path:")].into_iter().collect());
     m.insert("executable", [(Lang::ZhTw, "執行檔"), (Lang::En, "Executable")].into_iter().collect());

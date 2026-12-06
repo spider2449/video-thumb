@@ -56,6 +56,8 @@ pub struct App {
     pub screenshot_dialog: Option<crate::ui::ScreenshotDialog>,
     // Remove path confirmation dialog
     pub remove_path_confirm: Option<(i64, String)>, // (path_id, display_name)
+    // Remove file confirmation dialog: (file, also_delete_physical_file)
+    pub remove_file_confirm: Option<(FileEntry, bool)>,
     // Console visibility (for F12 toggle)
     pub console_visible: bool,
     pub cache_invalidated: bool,
@@ -171,6 +173,7 @@ impl App {
             context_menu: None,
             screenshot_dialog: None,
             remove_path_confirm: None,
+            remove_file_confirm: None,
             console_visible: true,
             cache_invalidated: false,
             current_theme: crate::ui::theme::PLATINUM_SETTING.to_owned(),

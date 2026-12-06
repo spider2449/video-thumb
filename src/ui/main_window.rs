@@ -384,6 +384,46 @@ impl MainWindow {
         }
     }
 
+    // Remove file confirmation dialog
+    if let Some((file, mut delete_physical)) = app.remove_file_confirm.take() {
+        let mut keep_open = true;
+        egui::Window::new(crate::lang::t(lang, "remove_file_title"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.set_width(320.0);
+                ui.add_space(8.0);
+                ui.label(format!(
+                    "{}{}{}",
+                    crate::lang::t(lang, "remove_file_prefix"),
+                    file.file_name,
+                    crate::lang::t(lang, "remove_file_suffix")
+                ));
+                ui.add_space(8.0);
+                ui.checkbox(
+                    &mut delete_physical,
+                    crate::lang::t(lang, "delete_physical_file"),
+                )
+                .on_hover_text(&file.file_path);
+                ui.add_space(16.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.add(Icon::Check.labeled(ui, crate::lang::t(lang, "confirm_remove"))).clicked() {
+                            crate::ui::ContextMenu::remove_file_internal(file.clone(), delete_physical, app);
+                            keep_open = false;
+                        }
+                        if ui.add(Icon::Close.labeled(ui, crate::lang::t(lang, "cancel"))).clicked() {
+                            keep_open = false;
+                        }
+                    });
+                });
+            });
+        if keep_open {
+            app.remove_file_confirm = Some((file, delete_physical));
+        }
+    }
+
         // Add Path Dialog
         if app.show_add_path {
             egui::Window::new(crate::lang::t(lang, "add_path_title"))
