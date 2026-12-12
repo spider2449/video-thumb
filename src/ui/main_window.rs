@@ -8,8 +8,9 @@ use eframe::egui;
 use log::info;
 use std::sync::atomic::Ordering;
 
-const CARD_PADDING: f32 = 2.0;
-const CARD_ITEM_SPACING: f32 = 2.0;
+const CARD_PADDING: f32 = 4.0;
+const CARD_ITEM_SPACING: f32 = 3.0;
+const NAME_FONT_SIZE: f32 = 12.0;
 
 pub struct MainWindow {}
 
@@ -65,7 +66,7 @@ impl MainWindow {
 
                         ui.separator();
 
-                        egui::menu::menu_custom_button(ui, Icon::Sort.button(ui), |ui| {
+                        super::audit_mark(ctx, "menu_sort", egui::menu::menu_custom_button(ui, Icon::Sort.button(ui), |ui| {
                             for (sort, key) in Self::SORT_COLUMNS {
                                 let selected = app.sort_by == sort;
                                 let label = if selected {
@@ -80,13 +81,18 @@ impl MainWindow {
                             }
                         })
                         .response
-                        .on_hover_text(crate::lang::t(lang, "sort"));
+                        .on_hover_text(crate::lang::t(lang, "sort")).rect);
 
                         ui.separator();
 
                         ui.add(Icon::Search.image(ui).tint(ui.visuals().text_color())).on_hover_text(crate::lang::t(lang, "search"));
                         let prev_query = app.search_query.clone();
-                        ui.add(egui::TextEdit::singleline(&mut app.search_query).desired_width(120.0).hint_text(crate::lang::t(lang, "search")));
+                        ui.add(egui::TextEdit::singleline(&mut app.search_query).desired_width(160.0).hint_text(crate::lang::t(lang, "search")));
+                        if !app.search_query.is_empty()
+                            && ui.add(Icon::Close.button(ui).frame(false)).on_hover_text(crate::lang::t(lang, "clear_search")).clicked()
+                        {
+                            app.search_query.clear();
+                        }
                         if app.search_query != prev_query {
                             app.search_last_changed = std::time::Instant::now();
                             app.search_debounce_pending = true;
@@ -103,7 +109,7 @@ impl MainWindow {
 
                         ui.separator();
 
-                        egui::menu::menu_custom_button(ui, Icon::Star.button(ui).selected(app.rating_filter.is_some()), |ui| {
+                        super::audit_mark(ctx, "menu_rating", egui::menu::menu_custom_button(ui, Icon::Star.button(ui).selected(app.rating_filter.is_some()), |ui| {
                             if ui.selectable_label(app.rating_filter.is_none(), crate::lang::t(lang, "all")).clicked() {
                                 app.rating_filter = None;
                                 app.invalidate_cache();
@@ -119,12 +125,12 @@ impl MainWindow {
                             }
                         })
                         .response
-                        .on_hover_text(crate::lang::t(lang, "rating_filter"));
+                        .on_hover_text(crate::lang::t(lang, "rating_filter")).rect);
 
                         ui.separator();
 
                         if !app.tags.is_empty() {
-                            egui::menu::menu_custom_button(ui, Icon::Tag.button(ui).selected(app.tag_filter.is_some()), |ui| {
+                            super::audit_mark(ctx, "menu_tag", egui::menu::menu_custom_button(ui, Icon::Tag.button(ui).selected(app.tag_filter.is_some()), |ui| {
                                 if ui.selectable_label(app.tag_filter.is_none(), crate::lang::t(lang, "all")).clicked() {
                                     app.tag_filter = None;
                                     app.invalidate_cache();
@@ -142,7 +148,7 @@ impl MainWindow {
                                 }
                             })
                             .response
-                            .on_hover_text(crate::lang::t(lang, "tag_filter"));
+                            .on_hover_text(crate::lang::t(lang, "tag_filter")).rect);
                             ui.separator();
                         }
 
@@ -157,7 +163,7 @@ impl MainWindow {
                             _ => "theme_dark",
                         };
                         let theme_button = theme_icon.labeled(ui, crate::lang::t(lang, theme_key));
-                        egui::menu::menu_custom_button(ui, theme_button, |ui| {
+                        super::audit_mark(ctx, "menu_theme", egui::menu::menu_custom_button(ui, theme_button, |ui| {
                             for (setting, key) in [
                                 ("light", "theme_light"),
                                 ("dark", "theme_dark"),
@@ -173,7 +179,7 @@ impl MainWindow {
                             }
                         })
                         .response
-                        .on_hover_text(crate::lang::t(lang, "toggle_theme"));
+                        .on_hover_text(crate::lang::t(lang, "toggle_theme")).rect);
 
                         let (new_mode, view_icon, view_hint) = match app.view_mode {
                             ViewMode::Thumbnails => (ViewMode::Details, Icon::List, "switch_to_details"),
@@ -237,17 +243,26 @@ impl MainWindow {
         egui::TopBottomPanel::bottom("status_bar")
             .show(ctx, |ui| {
                 ui.horizontal_wrapped(|ui| {
+                    let weak = ui.visuals().weak_text_color();
                     let file_count = app.current_path_id
                         .and_then(|id| app.files.get(&id))
                         .map(|files| files.len())
                         .unwrap_or(0);
-                    ui.label(format!("{}{}{}", crate::lang::t(lang, "file_count_prefix"), file_count, crate::lang::t(lang, "file_count_suffix")));
-                    if app.scanning {
-                        ui.label(format!(" | {}", app.scan_status));
+                    ui.label(egui::RichText::new(format!("{}{}{}", crate::lang::t(lang, "file_count_prefix"), file_count, crate::lang::t(lang, "file_count_suffix"))).strong());
+                    if app.scanning || app.thumbnail_progress.is_some() {
+                        ui.label(egui::RichText::new("•").color(weak));
+                        if let Some((done, total)) = app.thumbnail_progress {
+                            let fraction = if total > 0 { done as f32 / total as f32 } else { 0.0 };
+                            ui.add(egui::ProgressBar::new(fraction).desired_width(140.0).desired_height(12.0));
+                        } else {
+                            ui.spinner();
+                        }
+                        ui.label(&app.scan_status);
                     }
                     if let Some(path_id) = app.current_path_id {
                         if let Some(path) = app.watched_paths.iter().find(|p| p.id == path_id) {
-                            ui.label(format!(" | {}", path.path));
+                            ui.label(egui::RichText::new("•").color(weak));
+                            ui.label(egui::RichText::new(&path.path).color(weak));
                         }
                     }
                 });
@@ -268,6 +283,11 @@ impl MainWindow {
                 let files = app.get_current_files();
                 let scroll_target = app.scroll_to_idx.take();
 
+                if files.is_empty() && !app.loading_files {
+                    Self::show_empty_state(ui, app);
+                    return 1;
+                }
+
                 if app.view_mode == ViewMode::Details {
                     Self::show_details_view(ui, ctx, app, &files, scroll_target);
                     return 1;
@@ -275,7 +295,7 @@ impl MainWindow {
 
                 let item_width = app.thumbnail_size;
                 let path_height =
-                    ui.fonts(|fonts| fonts.row_height(&egui::FontId::proportional(10.0)));
+                    ui.fonts(|fonts| fonts.row_height(&egui::FontId::proportional(NAME_FONT_SIZE)));
                 let rating_height =
                     ui.fonts(|fonts| fonts.row_height(&egui::FontId::proportional(14.0)));
                 let spacing = ui.spacing().item_spacing;
@@ -523,23 +543,30 @@ impl MainWindow {
     ) {
         let (_, card_rect) = ui.allocate_space(size);
         let selected = app.selected_file_id == Some(file.id);
-        let visuals = ui.visuals();
-        let (fill, border_color) = if selected {
-            (visuals.selection.bg_fill, visuals.selection.stroke.color)
-        } else {
-            (
-                visuals.faint_bg_color,
-                visuals.widgets.noninteractive.bg_stroke.color,
-            )
-        };
-        let border = if visuals.dark_mode {
-            egui::Stroke::new(0.5_f32, border_color)
-        } else {
-            let width = if selected { 1.5_f32 } else { 1.0_f32 };
-            egui::Stroke::new(width, egui::Color32::from_gray(78))
-        };
+        let hovered = ui.rect_contains_pointer(card_rect);
         let platinum = app.current_theme == PLATINUM_SETTING;
-        let card_radius = if platinum { 0 } else { 4 };
+        let visuals = ui.visuals();
+        let (fill, border) = if platinum {
+            let fill = if selected { visuals.selection.bg_fill } else { visuals.faint_bg_color };
+            let width = if selected { 1.5_f32 } else { 1.0_f32 };
+            (fill, egui::Stroke::new(width, egui::Color32::from_gray(78)))
+        } else if selected {
+            (visuals.selection.bg_fill, egui::Stroke::new(2.0_f32, visuals.selection.stroke.color))
+        } else if hovered {
+            (visuals.widgets.hovered.weak_bg_fill, egui::Stroke::new(1.0_f32, visuals.widgets.hovered.bg_stroke.color))
+        } else {
+            (visuals.faint_bg_color, egui::Stroke::new(1.0_f32, visuals.widgets.noninteractive.bg_stroke.color))
+        };
+        let card_radius = if platinum { 0 } else { 8 };
+        if !platinum && (hovered || selected) {
+            let shadow = egui::epaint::Shadow {
+                offset: [0, 3],
+                blur: 10,
+                spread: 0,
+                color: egui::Color32::from_black_alpha(if visuals.dark_mode { 120 } else { 40 }),
+            };
+            ui.painter().add(shadow.as_shape(card_rect, card_radius));
+        }
         ui.painter().rect(card_rect, card_radius, fill, border, egui::StrokeKind::Inside);
 
         let content = card_rect.shrink(CARD_PADDING);
@@ -556,11 +583,8 @@ impl MainWindow {
             egui::Sense::click_and_drag(),
         );
 
-        ui.painter().rect_filled(
-            thumb_rect.rect,
-            if platinum { 0 } else { 2 },
-            ui.visuals().extreme_bg_color,
-        );
+        let thumb_radius = if platinum { 0 } else { 5 };
+        ui.painter().rect_filled(thumb_rect.rect, thumb_radius, ui.visuals().extreme_bg_color);
 
         if let Some(thumb_path) = &file.thumbnail_path {
             let path = std::path::PathBuf::from(thumb_path);
@@ -585,58 +609,109 @@ impl MainWindow {
                     let img_min = thumb_rect.rect.min + egui::Vec2::new(offset_x, offset_y);
                     let img_rect = egui::Rect::from_min_size(img_min, egui::Vec2::new(draw_w, draw_h));
 
-                    ui.painter().image(tex.id(), img_rect, egui::Rect::from_min_max([0.0, 0.0].into(), [1.0, 1.0].into()), egui::Color32::WHITE);
+                    let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
+                    ui.painter().add(
+                        egui::epaint::RectShape::filled(img_rect, thumb_radius, egui::Color32::WHITE)
+                            .with_texture(tex.id(), uv),
+                    );
                 }
             } else {
-                ui.painter().text(thumb_rect.rect.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(24.0), ui.visuals().weak_text_color());
+                ui.painter().text(thumb_rect.rect.center(), egui::Align2::CENTER_CENTER, "🎬", egui::FontId::proportional(24.0), ui.visuals().weak_text_color());
             }
         } else {
-            ui.painter().text(thumb_rect.rect.center(), egui::Align2::CENTER_CENTER, "?", egui::FontId::proportional(24.0), ui.visuals().weak_text_color());
+            ui.painter().text(thumb_rect.rect.center(), egui::Align2::CENTER_CENTER, "🎬", egui::FontId::proportional(24.0), ui.visuals().weak_text_color());
         }
 
         if file.has_custom_thumb {
-            ui.painter().rect_filled(
-                egui::Rect::from_min_size(thumb_rect.rect.min, [8.0, 8.0].into()),
-                0.0,
-                ui.visuals().warn_fg_color,
-            );
+            let marker = egui::Rect::from_min_size(thumb_rect.rect.min + egui::vec2(4.0, 4.0), [8.0, 8.0].into());
+            ui.painter().rect_filled(marker, if platinum { 0 } else { 4 }, ui.visuals().warn_fg_color);
         }
 
         Self::handle_item_response(app, file, &thumb_rect);
 
-        let path_color = ui.visuals().text_color();
-        let unrated_color = ui.visuals().weak_text_color();
-        let mut path = egui::text::LayoutJob::simple(
-            file.file_path.clone(),
-            egui::FontId::proportional(10.0),
-            path_color,
+        // File name (full path on hover) instead of the clipped absolute path.
+        let name_color = ui.visuals().strong_text_color();
+        let weak_color = ui.visuals().weak_text_color();
+        let mut name = egui::text::LayoutJob::simple(
+            file.file_name.clone(),
+            egui::FontId::proportional(NAME_FONT_SIZE),
+            name_color,
             content.width(),
         );
-        path.wrap.max_rows = 1;
-        path.wrap.break_anywhere = true;
-        let path = ui.fonts(|fonts| fonts.layout_job(path));
-        let elided = path.elided;
+        name.wrap.max_rows = 1;
+        name.wrap.break_anywhere = true;
+        let name = ui.fonts(|fonts| fonts.layout_job(name));
         let response = ui.allocate_response(
             egui::vec2(content.width(), path_height),
             egui::Sense::hover(),
         );
-        ui.painter().galley(response.rect.min, path, path_color);
-        if elided {
-            response.on_hover_text(&file.file_path);
-        }
+        ui.painter().galley(response.rect.min, name, name_color);
+        response.on_hover_text(&file.file_path);
 
+        // Rating on the left, file size on the right.
+        let rating_font = egui::FontId::proportional(14.0);
+        let row_height = ui.fonts(|fonts| fonts.row_height(&rating_font));
+        let (row, _) = ui.allocate_exact_size(egui::vec2(content.width(), row_height), egui::Sense::hover());
+        let painter = ui.painter().with_clip_rect(row.intersect(ui.clip_rect()));
         let mut rating = egui::text::LayoutJob::default();
         for star in 1..=5 {
             let (symbol, color) = if star <= file.rating {
                 ("★", ui.visuals().warn_fg_color)
             } else {
-                ("☆", unrated_color)
+                ("☆", weak_color)
             };
-            rating.append(symbol, 0.0, egui::TextFormat::simple(
-                egui::FontId::proportional(14.0), color,
-            ));
+            rating.append(symbol, 0.0, egui::TextFormat::simple(rating_font.clone(), color));
         }
-        ui.add(egui::Label::new(rating).truncate());
+        let stars = ui.fonts(|fonts| fonts.layout_job(rating));
+        let stars_width = stars.size().x;
+        painter.galley(row.left_top(), stars, weak_color);
+        let size = ui.fonts(|fonts| {
+            fonts.layout_no_wrap(Self::format_file_size(file.file_size), egui::FontId::proportional(11.0), weak_color)
+        });
+        if stars_width + size.size().x + 6.0 <= row.width() {
+            let pos = egui::pos2(row.right() - size.size().x, row.center().y - size.size().y / 2.0);
+            painter.galley(pos, size, weak_color);
+        }
+    }
+
+    /// Friendly placeholder when there is nothing to show in the grid.
+    fn show_empty_state(ui: &mut egui::Ui, app: &mut App) {
+        let lang = app.lang;
+        let no_paths = app.watched_paths.is_empty();
+        let filtered = !app.search_query.is_empty() || app.rating_filter.is_some() || app.tag_filter.is_some();
+        let (icon, title, hint) = if no_paths {
+            (Icon::FolderPlus, "empty_no_paths", "empty_no_paths_hint")
+        } else if filtered {
+            (Icon::Search, "empty_no_match", "empty_no_match_hint")
+        } else {
+            (Icon::Refresh, "empty_no_files", "empty_no_files_hint")
+        };
+        let weak = ui.visuals().weak_text_color();
+        ui.vertical_centered(|ui| {
+            ui.add_space((ui.available_height() / 2.0 - 90.0).max(16.0));
+            ui.add(icon.image(ui).fit_to_exact_size(egui::vec2(56.0, 56.0)).tint(weak));
+            ui.add_space(10.0);
+            ui.label(egui::RichText::new(crate::lang::t(lang, title)).size(18.0).strong());
+            ui.label(egui::RichText::new(crate::lang::t(lang, hint)).color(weak));
+            ui.add_space(12.0);
+            if no_paths {
+                if ui.add(Icon::FolderPlus.labeled(ui, crate::lang::t(lang, "add_path"))).clicked() {
+                    app.show_add_path = true;
+                    app.reset_add_path_dialog();
+                }
+            } else if filtered {
+                if ui.add(Icon::Close.labeled(ui, crate::lang::t(lang, "clear_filters"))).clicked() {
+                    app.search_query.clear();
+                    app.rating_filter = None;
+                    app.tag_filter = None;
+                    app.invalidate_cache();
+                }
+            } else if !app.is_background_busy()
+                && ui.add(Icon::Refresh.labeled(ui, crate::lang::t(lang, "update_db"))).clicked()
+            {
+                Self::start_scan(app);
+            }
+        });
     }
 
     /// Selection, double-click to play and right-click context menu, shared by both view modes.

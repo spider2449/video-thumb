@@ -150,6 +150,11 @@ impl ScreenshotDialog {
                         .layout(egui::Layout::bottom_up(egui::Align::Min)),
                 );
                 controls.shrink_clip_rect(content_rect);
+                // Rows here start at interact_size.y; make that tall enough for the icon
+                // buttons so they are not cut off at the bottom of the window.
+                let button_height = 18.0 + 2.0 * controls.spacing().button_padding.y;
+                let row_height = &mut controls.spacing_mut().interact_size.y;
+                *row_height = row_height.max(button_height);
 
                 let (close, capture) = controls
                     .horizontal(|ui| {

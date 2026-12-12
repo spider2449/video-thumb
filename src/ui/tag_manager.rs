@@ -43,7 +43,7 @@ impl TagManager {
                 ui.set_width(400.0);
                 ui.set_min_height(300.0);
 
-                ui.collapsing(crate::lang::t(lang, "existing_tags"), |ui| {
+                let existing = ui.collapsing(crate::lang::t(lang, "existing_tags"), |ui| {
                     let tags_snapshot: Vec<_> = app.tags.clone();
                     for tag in &tags_snapshot {
                         let color = crate::utils::hex_to_color(&tag.color);
@@ -72,6 +72,7 @@ impl TagManager {
                         });
                     }
                 });
+                super::audit_mark(ui.ctx(), "tag_manager_existing", existing.header_response.rect);
 
                 ui.separator();
 

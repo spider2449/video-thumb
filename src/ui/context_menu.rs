@@ -28,16 +28,24 @@ impl ContextMenu {
             .order(egui::Order::Foreground)
             .fixed_pos(self.click_pos)
             .show(ctx, |ui| {
-                let width = (ctx.screen_rect().width() - 32.0).clamp(0.0, 250.0);
+                const MARGIN: i8 = 10;
+                let screen = ctx.screen_rect();
+                let width = (screen.width() - 32.0).clamp(0.0, 250.0);
+                // An area reuses last frame's size as its max rect, which would stop the
+                // menu from growing when a section expands. Allow up to the screen height;
+                // the area then shifts itself back on screen.
+                let max_height = (screen.height() - 16.0).max(0.0);
+                ui.set_max_height(max_height);
                 egui::Frame::popup(ui.style())
-                    .inner_margin(10)
+                    .inner_margin(MARGIN)
                     .show(ui, |ui| {
                         ui.set_width(width);
                         ui.spacing_mut().item_spacing.y = 4.0;
                         ui.visuals_mut().widgets.inactive.weak_bg_fill = egui::Color32::TRANSPARENT;
 
+                        let chrome = 2.0 * (f32::from(MARGIN) + ui.visuals().window_stroke.width);
                         egui::ScrollArea::vertical()
-                            .max_height((ctx.screen_rect().height() - 28.0).max(0.0))
+                            .max_height((max_height - chrome).max(0.0))
                             .show(ui, |ui| self.show_items(ui, app, &file));
                     });
             });
@@ -58,8 +66,21 @@ impl ContextMenu {
     fn show_items(&mut self, ui: &mut egui::Ui, app: &mut App, file: &FileEntry) {
         let file_id = file.id;
         let lang = app.lang;
-        ui.add(egui::Label::new(egui::RichText::new(&file.file_name).strong()).truncate())
-            .on_hover_text(&file.file_path);
+        // Wrap the name over up to two lines rather than cutting typical names short.
+        let mut name = egui::text::LayoutJob::single_section(
+            file.file_name.clone(),
+            egui::TextFormat::simple(
+                egui::TextStyle::Body.resolve(ui.style()),
+                ui.visuals().strong_text_color(),
+            ),
+        );
+        name.wrap = egui::text::TextWrapping {
+            max_width: ui.available_width(),
+            max_rows: 2,
+            break_anywhere: true,
+            overflow_character: Some('…'),
+        };
+        ui.add(egui::Label::new(name)).on_hover_text(&file.file_path);
         ui.separator();
 
         if Self::action(ui, Icon::Play, crate::lang::t(lang, "play")).clicked() {
@@ -135,7 +156,7 @@ impl ContextMenu {
         if !available_tags.is_empty() {
             ui.horizontal(|ui| {
                 ui.label(crate::lang::t(lang, "add_tag"));
-                egui::ComboBox::from_id_salt("add_tag_combo")
+                let combo = egui::ComboBox::from_id_salt("add_tag_combo")
                     .width(120.0)
                     .selected_text(crate::lang::t(lang, "select_tag"))
                     .show_ui(ui, |ui| {
@@ -154,6 +175,7 @@ impl ContextMenu {
                             }
                         }
                     });
+                super::audit_mark(ui.ctx(), "context_add_tag", combo.response.rect);
             });
         }
 
@@ -179,7 +201,7 @@ impl ContextMenu {
             .collect();
 
         if !other_tabs.is_empty() {
-            ui.collapsing(crate::lang::t(lang, "move_to_tab"), |ui| {
+            let section = ui.collapsing(crate::lang::t(lang, "move_to_tab"), |ui| {
                 for (dest_id, dest_path, dest_name) in &other_tabs {
                     if Self::action(ui, Icon::Folder, dest_name.as_str()).clicked() {
                         let new_path = std::path::PathBuf::from(dest_path).join(&file.file_name);
@@ -188,6 +210,7 @@ impl ContextMenu {
                     }
                 }
             });
+            super::audit_mark(ui.ctx(), "context_move_to", section.header_response.rect);
         } else {
             ui.label(crate::lang::t(lang, "no_other_tabs"));
         }

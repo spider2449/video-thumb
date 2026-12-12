@@ -134,6 +134,10 @@ impl App {
 
         let db = Database::new(&data_dir.join("data.db"))
             .expect("Failed to initialize database");
+        Self::from_db(db)
+    }
+
+    pub(crate) fn from_db(db: Database) -> Self {
         let db = Arc::new(Mutex::new(db));
 
         let watched_paths = db.safe_lock().get_all_paths().unwrap_or_default();

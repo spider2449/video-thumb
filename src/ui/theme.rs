@@ -23,6 +23,24 @@ pub(crate) fn apply(ctx: &egui::Context, setting: &str) {
             foreground_color: false,
             ..egui::style::ScrollStyle::solid()
         };
+    } else {
+        // Roomier controls and softer corners for the modern themes.
+        style.spacing.item_spacing = egui::vec2(8.0, 6.0);
+        style.spacing.button_padding = egui::vec2(8.0, 4.0);
+        style.spacing.menu_margin = egui::Margin::same(8);
+        style.spacing.window_margin = egui::Margin::same(14);
+        style.spacing.interact_size.y = 24.0;
+        for widget in [
+            &mut style.visuals.widgets.noninteractive,
+            &mut style.visuals.widgets.inactive,
+            &mut style.visuals.widgets.hovered,
+            &mut style.visuals.widgets.active,
+            &mut style.visuals.widgets.open,
+        ] {
+            widget.corner_radius = 6.into();
+        }
+        style.visuals.widgets.hovered.expansion = 0.0;
+        style.visuals.widgets.active.expansion = 0.0;
     }
     ctx.set_style_of(theme, style);
     ctx.set_theme(theme);

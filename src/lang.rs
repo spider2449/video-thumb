@@ -40,6 +40,14 @@ static TRANSLATIONS: Lazy<HashMap<&'static str, HashMap<Lang, &'static str>>> = 
     m.insert("scanning_prefix", [(Lang::ZhTw, "掃描中... "), (Lang::En, "Scanning... ")].into_iter().collect());
     m.insert("scanning_suffix", [(Lang::ZhTw, "%"), (Lang::En, "%")].into_iter().collect());
     m.insert("update_db", [(Lang::ZhTw, "更新資料庫"), (Lang::En, "Update Database")].into_iter().collect());
+    m.insert("clear_search", [(Lang::ZhTw, "清除搜尋"), (Lang::En, "Clear search")].into_iter().collect());
+    m.insert("clear_filters", [(Lang::ZhTw, "清除篩選"), (Lang::En, "Clear filters")].into_iter().collect());
+    m.insert("empty_no_paths", [(Lang::ZhTw, "尚未加入任何資料夾"), (Lang::En, "No folders yet")].into_iter().collect());
+    m.insert("empty_no_paths_hint", [(Lang::ZhTw, "加入一個影片資料夾開始瀏覽"), (Lang::En, "Add a video folder to start browsing")].into_iter().collect());
+    m.insert("empty_no_match", [(Lang::ZhTw, "沒有符合條件的影片"), (Lang::En, "No matching videos")].into_iter().collect());
+    m.insert("empty_no_match_hint", [(Lang::ZhTw, "試試其他關鍵字或清除篩選條件"), (Lang::En, "Try another keyword or clear the filters")].into_iter().collect());
+    m.insert("empty_no_files", [(Lang::ZhTw, "這個資料夾還沒有影片"), (Lang::En, "No videos in this folder yet")].into_iter().collect());
+    m.insert("empty_no_files_hint", [(Lang::ZhTw, "更新資料庫以掃描影片檔案"), (Lang::En, "Update the database to scan for video files")].into_iter().collect());
     m.insert("rescan_thumbs", [(Lang::ZhTw, "清理縮圖"), (Lang::En, "Clean Up Thumbnails")].into_iter().collect());
     m.insert("sort", [(Lang::ZhTw, "排序"), (Lang::En, "Sort")].into_iter().collect());
     m.insert("name", [(Lang::ZhTw, "名稱"), (Lang::En, "Name")].into_iter().collect());
